@@ -39,7 +39,19 @@ button:disabled{opacity:.4;cursor:default}
 @keyframes pop{from{scale:.4;opacity:0}}
 #home,#victory{position:fixed;inset:0;z-index:40;overflow:auto;display:flex;padding:16px}
 #home{background:#ffe9a8}
-#victory{z-index:50;background:radial-gradient(circle,#ffffff22 20%,transparent 21%) 0 0/30px 30px,linear-gradient(#6d6fd0,#4e9e55)}
+#victory{z-index:50;background:radial-gradient(circle,#fff6 12%,transparent 13%) 0 0/46px 46px,radial-gradient(circle,#ffd96655 8%,transparent 9%) 23px 23px/46px 46px,linear-gradient(135deg,#7c5cd6,#f6a86b 50%,#ffd36e)}
+#victory .card{position:relative;max-width:520px;background:linear-gradient(#fffdf3,#fff1c7);border:4px solid #f4c95d;padding:30px 28px;box-shadow:0 10px 0 #c99a45,0 18px 40px #0005}
+#victory .crown{font-size:72px;animation:crownBounce 1.4s ease-in-out infinite;filter:drop-shadow(0 4px 6px #0003)}
+#victory .sparkles{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+#victory .sparkles span{position:absolute;font-size:34px;animation:sparkleFloat 3s ease-in-out infinite}
+#victory .sparkles span:nth-child(1){left:7%;top:16%;animation-delay:0s}
+#victory .sparkles span:nth-child(2){left:84%;top:20%;animation-delay:.4s}
+#victory .sparkles span:nth-child(3){left:14%;top:68%;animation-delay:.8s}
+#victory .sparkles span:nth-child(4){left:82%;top:72%;animation-delay:1.2s}
+#victory .sparkles span:nth-child(5){left:48%;top:8%;animation-delay:1.6s}
+#victory .sparkles span:nth-child(6){left:50%;top:86%;animation-delay:2s}
+@keyframes crownBounce{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-8px) scale(1.06)}}
+@keyframes sparkleFloat{0%,100%{transform:translateY(0) rotate(-8deg);opacity:.85}50%{transform:translateY(-18px) rotate(8deg);opacity:1}}
 #home[hidden],#victory[hidden],main[hidden]{display:none}
 .panel{margin:auto;width:100%;max-width:460px;display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center}
 #home .card,#victory .card{width:100%}
@@ -49,8 +61,8 @@ button:disabled{opacity:.4;cursor:default}
 .field input{flex:1;min-width:0;font:inherit;font-size:18px;color:#5b3a1e;border:0;outline:0;background:none;padding:12px 4px;user-select:text;-webkit-user-select:text}
 .card .big{width:100%;font-size:22px;padding:12px;margin:16px 0 0}
 .crown{font-size:60px;line-height:1}
-#winner{font-size:30px;font-weight:800;color:#d9730d;overflow-wrap:anywhere;margin:6px 0}
-.title{font-size:28px;font-weight:800;color:#3f9a4a}
+#winner{font-size:clamp(24px,5vw,34px);font-weight:800;color:#d9730d;overflow-wrap:anywhere;margin:6px 0;text-shadow:0 2px 0 #fff8e6}
+.title{font-size:clamp(20px,4vw,26px);font-weight:800;color:#fff;background:#3f9a4a;border-radius:999px;display:inline-block;padding:8px 20px;box-shadow:0 4px 0 #2c7035;margin:4px 0 16px}
 /* full-screen home: artwork and PLAY button share one SVG coordinate system,
    so the hotspot scales in lockstep with the art at any size or zoom */
 #home{padding:0;overflow:hidden;width:100%;height:100%}
@@ -91,13 +103,12 @@ button:disabled{opacity:.4;cursor:default}
   </div>
 </section>
 <section id="victory" hidden>
+  <div class="sparkles" aria-hidden="true"><span>🎉</span><span>✨</span><span>🌟</span><span>🎊</span><span>✨</span><span>🎉</span></div>
   <div class="panel">
-    <div class="card" role="dialog" aria-labelledby="winTitle">
+    <div class="card" role="dialog" aria-labelledby="winner">
       <div class="crown">👑</div>
-      <h2 id="winTitle">Congratulations</h2>
       <div id="winner"></div>
-      <p>You are now</p>
-      <div class="title">Doo Doo Maxxiii</div>
+      <div class="title">You are now Doo Doo Maxxiii</div>
       <p>Every block in its place. Every Doo Doo home.<br>The board bows to you.</p>
       <p id="winTime"></p>
       <button id="again">Play from Stage 1</button><button id="goHome">Home</button>
@@ -219,7 +230,7 @@ function maxUnlocked(){
 }
 
 // ---------- state ----------
-let stageNo = 0, state = {}, cell = 60, drag = null, startedAt = 0, ticker = 0, solved = false;
+let stageNo = 0, state = {}, cell = 60, drag = null, startedAt = 0, ticker = 0, solved = false, winTimer = 0;
 const stage = () => STAGES[stageNo];
 const boardSize = () => ({cols:stage().board[0].length, rows:stage().board.length});
 const isBoardCell = (x,y) => stage().board[y]?.[x] === '#';
@@ -252,6 +263,7 @@ function load(n){
   $('next').title = stageNo<unlocked ? 'Next stage'
     : stageNo<STAGES.length-1 ? `Complete Stage ${stageNo+1} to unlock Stage ${stageNo+2}`
     : 'Final stage';
+  clearTimeout(winTimer);
   $('clear').classList.remove('show'); $('victory').hidden = true;
   render();
 }
@@ -384,8 +396,12 @@ function checkClear(){
   $('result').textContent = `Time ${fmt(ms)}  ·  Best ${fmt(best)}`;
   $('continue').style.display = stageNo<maxUnlocked() ? '' : 'none';
   const final = stageNo===FINAL_STAGE;
-  if(final){ $('winner').textContent = '@'+username; $('winTime').textContent = $('result').textContent; }
-  setTimeout(()=>{ if(!solved) return; if(final) $('victory').hidden = false; else $('clear').classList.add('show'); }, 450);
+  if(final){
+    $('winner').textContent = `Congratulations @${username}!`;
+    $('winTime').textContent = $('result').textContent;
+  }
+  clearTimeout(winTimer);
+  winTimer = setTimeout(()=>{ if(!solved) return; if(final) $('victory').hidden = false; else $('clear').classList.add('show'); }, 450);
 }
 
 $('reset').onclick = $('replay').onclick = ()=>load(stageNo);
@@ -413,7 +429,7 @@ function openNamePopup(){
 }
 function closeNamePopup(){ $('namePopup').hidden = true; }
 function showHome(){
-  cancelDrag(); clearInterval(ticker); solved = true;        // stop any running game
+  cancelDrag(); clearInterval(ticker); clearTimeout(winTimer); solved = true;        // stop any running game
   $('victory').hidden = true; $('clear').classList.remove('show');
   closeNamePopup();
   document.querySelector('main').hidden = true; $('home').hidden = false;
